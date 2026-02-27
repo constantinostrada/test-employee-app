@@ -1,25 +1,10 @@
-import { Employee } from "../domain/Employee";
 import { IEmployeeRepository } from "../domain/IEmployeeRepository";
-
-export interface SalaryCalculation {
-  employee_id: string;
-  employee_name: string;
-  base_salary: number;
-  deductions: number;
-  net_salary: number;
-}
-
-export interface BonusCalculation {
-  employee_id: string;
-  employee_name: string;
-  bonus_amount: number;
-  years_of_service: number;
-}
+import { SalaryCalculation } from "../domain/SalaryCalculation";
+import { EmployeeStats } from "../domain/EmployeeStats";
 
 export class SalaryService {
   private readonly TAX_RATE = 0.15; // 15% tax
   private readonly HEALTH_INSURANCE_RATE = 0.05; // 5% health insurance
-  private readonly BONUS_RATE = 0.10; // 10% bonus
 
   constructor(private readonly repository: IEmployeeRepository) {}
 
@@ -57,27 +42,34 @@ export class SalaryService {
     return calculations.reduce((sum, calc) => sum + calc.net_salary, 0);
   }
 
-  async calculateBonus(employee_id: string): Promise<BonusCalculation> {
-    const employee = await this.repository.findById(employee_id);
-    if (!employee) {
-      throw new Error("Employee not found");
+  async getEmployeeStats(): Promise<EmployeeStats> {
+    const employees = await this.repository.findAll();
+    const active_employees = employees.filter((e) => e.is_active);
+
+    if (active_employees.length === 0) {
+      throw new Error("No active employees found");
     }
 
-    const currentDate = new Date();
-    const hireDate = new Date(employee.hire_date);
-    const yearsOfService = Math.floor(
-      (currentDate.getTime() - hireDate.getTime()) / (1000 * 60 * 60 * 24 * 365.25)
-    );
+    const total_employees = active_employees.length;
+    const total_salaries = active_employees.reduce((sum, emp) => sum + emp.base_salary, 0);
+    const average_salary = total_salaries / total_employees;
 
-    const bonusAmount = yearsOfService > 1 
-      ? employee.base_salary * this.BONUS_RATE 
-      : 0;
+    const sortedBySalary = active_employees.sort((a, b) => b.base_salary - a.base_salary);
+    const highest_paid = {
+      name: sortedBySalary[0].name,
+      salary: sortedBySalary[0].base_salary
+    };
+    const lowest_paid = {
+      name: sortedBySalary[sortedBySalary.length - 1].name,
+      salary: sortedBySalary[sortedBySalary.length - 1].base_salary
+    };
 
     return {
-      employee_id: employee.id,
-      employee_name: employee.name,
-      bonus_amount: bonusAmount,
-      years_of_service: yearsOfService,
+      total_employees,
+      average_salary,
+      total_payroll: total_salaries,
+      highest_paid,
+      lowest_paid
     };
   }
 }
