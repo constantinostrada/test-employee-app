@@ -27,6 +27,9 @@ export class ExpressServer {
     this.app.get("/payroll", this.getPayroll.bind(this));
     this.app.get("/payroll/total", this.getTotalPayroll.bind(this));
 
+    // Bonus routes
+    this.app.get("/bonus/:id", this.calculateBonus.bind(this));
+
     // Health check
     this.app.get("/health", (req, res) => {
       res.json({ status: "ok", timestamp: new Date().toISOString() });
@@ -66,7 +69,14 @@ export class ExpressServer {
 
   private async updateEmployee(req: Request, res: Response): Promise<void> {
     try {
-      const employee = await this.employeeService.updateEmployee(req.params.id, req.body);
+      const employee = await this.employeeService.updateEmployee(
+        req.params.id,
+        req.body
+      );
+      if (!employee) {
+        res.status(404).json({ error: "Employee not found" });
+        return;
+      }
       res.json(employee);
     } catch (error) {
       res.status(400).json({ error: (error as Error).message });
@@ -103,15 +113,28 @@ export class ExpressServer {
   private async getTotalPayroll(req: Request, res: Response): Promise<void> {
     try {
       const total = await this.salaryService.getTotalPayroll();
-      res.json({ total_payroll: total });
+      res.json({ total });
     } catch (error) {
       res.status(500).json({ error: (error as Error).message });
     }
   }
 
-  start(port: number): void {
+  private async calculateBonus(req: Request, res: Response): Promise<void> {
+    try {
+      const bonus = await this.salaryService.calculateBonus(req.params.id);
+      res.json(bonus);
+    } catch (error) {
+      res.status(400).json({ error: (error as Error).message });
+    }
+  }
+
+  public start(port: number): void {
     this.app.listen(port, () => {
-      console.log(`Server running on http://localhost:${port}`);
+      console.log(`Server running on port ${port}`);
     });
+  }
+
+  public getApp(): Express {
+    return this.app;
   }
 }
